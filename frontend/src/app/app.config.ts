@@ -1,9 +1,9 @@
+import DOMPurify from 'dompurify';
 import { ApplicationConfig, importProvidersFrom, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { provideRouter, withHashLocation } from '@angular/router';
-import DOMPurify from 'dompurify';
 import { MARKED_OPTIONS, provideMarkdown, SANITIZE } from 'ngx-markdown';
 import { InformationService } from 'src/app/services/information.service';
 import { ParserService } from 'src/app/services/parser.service';
@@ -36,8 +36,6 @@ export const appConfig:ApplicationConfig = {
       },
       sanitize: {
         provide: SANITIZE,
-        // Documents may contain raw HTML: keep the markup the viewer and its extensions need,
-        // but strip scripts, event handlers and javascript: URLs before it reaches innerHTML.
         useValue: (html:string):string => DOMPurify.sanitize(html, {
           ADD_TAGS: [ 'iframe' ],
           ADD_ATTR: [ 'allow', 'allowfullscreen', 'loading', 'target' ],
