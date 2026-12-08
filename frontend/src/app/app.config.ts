@@ -1,4 +1,5 @@
-import { ApplicationConfig, importProvidersFrom, inject, provideAppInitializer, provideBrowserGlobalErrorListeners, SecurityContext } from '@angular/core';
+import DOMPurify from 'dompurify';
+import { ApplicationConfig, importProvidersFrom, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
@@ -35,7 +36,10 @@ export const appConfig:ApplicationConfig = {
       },
       sanitize: {
         provide: SANITIZE,
-        useValue: SecurityContext.NONE,
+        useValue: (html:string):string => DOMPurify.sanitize(html, {
+          ADD_TAGS: [ 'iframe' ],
+          ADD_ATTR: [ 'allow', 'allowfullscreen', 'loading', 'target' ],
+        }),
       },
     }),
     provideRouter(routes, withHashLocation()),
