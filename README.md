@@ -140,14 +140,20 @@ Once the container is running, open the web client at `http://localhost:3210`. T
 
 #### Quick run
 
-```
-docker run -p 3210:3210 zavy86/wikidocs:2
+For local development, paste this command into Bash or Zsh. Your input is visible as you type.
+Keep the same secret for future runs with the same data.
+
+```bash
+printf 'Enter a Wiki|Docs secret of at least 32 characters: ' && IFS= read -r SECRET && export SECRET && \
+docker run -e SECRET -p 3210:3210 zavy86/wikidocs:2
 ```
 
 #### Additional settings
 
+With `SECRET` exported in your shell, you can also run the container in the background with a mounted dataset.
+
 ```
-docker run --name wikidocs -d -p 3210:3210 -v /path/to/local/wikidocs/datasets/or/volume:/var/lib/wikidocs zavy86/wikidocs:2
+docker run -e SECRET --name wikidocs -d -p 3210:3210 -v /path/to/local/wikidocs/datasets/or/volume:/var/lib/wikidocs zavy86/wikidocs:2
 ```
 
 #### With Docker Compose
@@ -163,7 +169,7 @@ services:
     image: zavy86/wikidocs:2
     environment:
       MODE: public|private
-      SECRET: generate-a-secret-key-here
+      SECRET: ${SECRET:?You must provide a JWT secret of at least 32 characters}
     volumes:
       - datasets:/var/lib/wikidocs/datasets
     ports:
@@ -178,7 +184,7 @@ It is never shown to users and does not need to be typed anywhere: set it once a
 - Use a long random value (32 characters or more), for example `openssl rand -hex 32`.
 - Keep it stable: changing it signs everyone out and invalidates every stored account password, so users could no longer log in.
 - Do not share it or commit it to version control.
-- The Docker image ships with an insecure default, always override it on any instance reachable by others.
+- Startup requires at least 32 UTF-8 bytes and rejects the former Docker image default.
 
 To keep the secret out of the compose file, store it in a file and point `SECRET_FILE` to it.
 When `SECRET_FILE` is set it takes precedence over `SECRET`, and trailing line breaks in the file are ignored.
