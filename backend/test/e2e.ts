@@ -27,7 +27,7 @@ export const initializer = {
   password: 'correct horse battery staple'
 };
 
-export async function createE2eApp(mode:E2eMode):Promise<E2e> {
+export async function createE2eApp(mode:E2eMode, attachmentMimeType:string = 'application/octet-stream'):Promise<E2e> {
   const datasetsPath:string = await mkdtemp(join(tmpdir(), 'wikidocs-e2e-'));
   const previousEnvironment:Record<string, string | undefined> = {
     MODE: process.env.MODE,
@@ -69,7 +69,7 @@ export async function createE2eApp(mode:E2eMode):Promise<E2e> {
     const documentService = app.get(DocumentService) as unknown as {
       detectAttachmentMimeType:(path:string) => Promise<string>;
     };
-    jest.spyOn(documentService, 'detectAttachmentMimeType').mockResolvedValue('application/octet-stream');
+    jest.spyOn(documentService, 'detectAttachmentMimeType').mockResolvedValue(attachmentMimeType);
     return {
       app,
       http: request(app.getHttpServer()),
