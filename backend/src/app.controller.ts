@@ -25,6 +25,10 @@ import {
   TreeSchema
 } from "src/schemas";
 
+const inlineAttachmentTypes:ReadonlySet<string> = new Set([
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'application/pdf'
+]);
+
 @Controller()
 @ApiTags('Endpoints')
 export class AppController {
@@ -345,9 +349,12 @@ export class AppController {
     const attachment:AttachmentStream = await this.documentService.attachment_retrive(path, file, token);
     const fallbackFileName:string = attachment.fileName.replace(/[^\x20-\x7e]/gu, '_').replace(/["\\]/g, '\\$&');
     const encodedFileName:string = encodeURIComponent(attachment.fileName).replace(/['()*]/g, (character:string):string => `%${ character.charCodeAt(0).toString(16).toUpperCase() }`);
-    response.type(attachment.fileType);
+    const inline:boolean = inlineAttachmentTypes.has(attachment.fileType);
+    response.type(inline ? attachment.fileType : 'application/octet-stream');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     response.setHeader('Content-Length', attachment.contentLength.toString());
-    response.setHeader('Content-Disposition', `inline; filename="${ fallbackFileName }"; filename*=UTF-8''${ encodedFileName }`);
+    response.setHeader('Content-Disposition', `${ inline ? 'inline' : 'attachment' }; filename="${ fallbackFileName }"; filename*=UTF-8''${ encodedFileName }`);
     return new StreamableFile(attachment.stream);
   }
 
