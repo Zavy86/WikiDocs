@@ -2,6 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import { CanActivate, ExecutionContext, Injectable, Logger, UnauthorizedException, } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+import { AccountsService } from "src/services/accounts.service";
 import { EnvironmentService } from "src/services/environment.service";
 import { TokenSchema } from "src/schemas";
 
@@ -11,6 +12,7 @@ export class AppGuard implements CanActivate {
   private readonly logger:Logger = new Logger('AppGuards');
 
   constructor(
+    private readonly accountsService:AccountsService,
     private readonly environmentService:EnvironmentService,
     private readonly jwtService:JwtService,
     private readonly reflector:Reflector
@@ -24,7 +26,7 @@ export class AppGuard implements CanActivate {
     await this.loadUserFromJWT(context);
     const requiredAuthorizations:string[] = this.getRequiredAuthorizations(context);
     if ( ! requiredAuthorizations.length ) {
-      this.log(context, true, 'Authorized (checked only jwt)');
+      this.log(context, true, 'Authorized (valid session)');
       return true;
     }
     const requestUserAuthorizations:string[] = this.getRequestUserAuthorizations(context);
@@ -48,24 +50,22 @@ export class AppGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     request[ 'user' ] = undefined;
     const [ type, token ] = request.headers[ 'authorization' ]?.split(' ') ?? [];
-    if ( type !== 'Bearer' || ! token.length ) {
+    if ( type !== 'Bearer' || ! token ) {
       this.log(context, false, 'JWT Undefined');
       throw new UnauthorizedException('You must provide an authentication token..');
     }
     const secret:string = this.environmentService.getSecret();
-    await this.jwtService.verifyAsync(token, { secret })
+    const payload = await this.jwtService.verifyAsync(token, { secret })
       .catch(():void => {
         this.log(context, false, 'JWT Invalid');
         throw new UnauthorizedException('You must provide a valid authentication token..');
-      })
-      .then((payload):void => {
-        const jwtPayload:TokenSchema = plainToInstance(TokenSchema, payload, { excludeExtraneousValues: true });
-        if ( new Date() > new Date(jwtPayload.expiration) ) {
-          this.log(context, false, 'JWT Expired');
-          throw new UnauthorizedException('You must provide an unexpired authentication token..');
-        }
-        request[ 'user' ] = jwtPayload;
       });
+    const jwtPayload:TokenSchema = plainToInstance(TokenSchema, payload, { excludeExtraneousValues: true });
+    if ( ! (Date.parse(jwtPayload.expiration) > Date.now()) ) {
+      this.log(context, false, 'JWT Expired');
+      throw new UnauthorizedException('You must provide an unexpired authentication token..');
+    }
+    request[ 'user' ] = await this.accountsService.resolveSession(jwtPayload);
   }
 
   private getRequiredAuthorizations(context:ExecutionContext):string[] {

@@ -76,8 +76,8 @@ The backend validates required environment variables before NestJS starts. Inval
 
 `SECRET` is required, but it can be provided through `SECRET_FILE` instead, following the Docker secrets convention.
 When `SECRET_FILE` is set, the backend reads the file before validating the environment and uses its content as the
-secret, with trailing line breaks removed. It takes precedence over `SECRET`, which the Docker image sets to an insecure
-default. An unreadable or empty file terminates the process.
+secret, with trailing line breaks removed. It takes precedence over `SECRET`, if both are set. An unreadable or empty 
+file terminates the process. Startup rejects the former Docker image default and values shorter than 32 UTF-8 bytes.
 
 Runtime modes affect authentication:
 
@@ -250,8 +250,8 @@ Settings are stored in `settings.json`.
 ## Authentication and authorization
 
 Session authentication uses signed JWTs. The JWT is sent as `Authorization: Bearer <token>`. The guard verifies the
-signature and expiration before evaluating endpoint authorizations. `HEAD /api/token` also verifies that non-guest
-tokens still refer to an existing persisted account.
+signature and expiration on each protected request, then derives authorizations from the current dataset role.
+In local mode the first persisted account has local privileges. Public guest sessions have read-only access.
 
 ```
 ┌─────────────────────────────────────────┐
