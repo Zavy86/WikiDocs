@@ -1,3 +1,4 @@
+import type { DocumentContract } from '@shared/contracts';
 import { authenticate, bearer, createE2eApp, E2e, initialize } from './e2e';
 
 describe('attachments', ():void => {
@@ -81,7 +82,7 @@ describe('attachments', ():void => {
       .get('/api/attachment')
       .query({ path, file: attachment.file, token: attachment.token })
       .expect(200)
-      .expect('Content-Disposition', `inline; filename="__-_t_.txt"; filename*=UTF-8''${ encodeURIComponent('笔记-été.txt') }`);
+      .expect('Content-Disposition', `attachment; filename="__-_t_.txt"; filename*=UTF-8''${ encodeURIComponent('笔记-été.txt') }`);
     expect(downloaded.body).toEqual(Buffer.from('attachment content'));
   });
 
@@ -110,4 +111,35 @@ describe('attachments', ():void => {
       .expect(404);
   });
 
+});
+
+describe('attachment response headers', ():void => {
+  it.each([
+    [ 'application/xml', 'attachment', 'application/octet-stream' ],
+    [ 'image/svg+xml', 'attachment', 'application/octet-stream' ],
+    [ 'text/html', 'attachment', 'application/octet-stream' ],
+    [ 'application/xhtml+xml', 'attachment', 'application/octet-stream' ],
+    [ 'application/octet-stream', 'attachment', 'application/octet-stream' ],
+    [ 'image/png', 'inline', 'image/png' ],
+    [ 'application/pdf', 'inline', 'application/pdf' ],
+  ])('serves detected %s as %s', async (detectedType, disposition, contentType):Promise<void> => {
+    const testApp = await createE2eApp('private', detectedType);
+    try {
+      await initialize(testApp);
+      const token = await authenticate(testApp);
+      const path = '/';
+      const file = 'preview.png';
+      await testApp.http.post('/api/attachment').query({ path, file }).set(bearer(token))
+        .attach('file', Buffer.from('test attachment'), file).expect(204);
+      const document = await testApp.http.get('/api/document').query({ path }).set(bearer(token)).expect(200);
+      const attachment = (document.body as DocumentContract).attachments[ 0 ];
+      await testApp.http.get('/api/attachment').query({ path, file, token: attachment.token }).expect(200)
+        .expect('Content-Type', contentType)
+        .expect('Content-Disposition', `${ disposition }; filename="preview.png"; filename*=UTF-8''preview.png`)
+        .expect('X-Content-Type-Options', 'nosniff')
+        .expect('Content-Security-Policy', "default-src 'none'; sandbox");
+    } finally {
+      await testApp.close();
+    }
+  });
 });
