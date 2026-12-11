@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { resolveSecretFromFile } from 'src/app.environment';
+import { resolveSecretFromFile, validateSecret } from 'src/app.environment';
 
 describe('secret file resolution', (): void => {
   let directory:string;
@@ -61,5 +61,16 @@ describe('secret file resolution', (): void => {
     const environment:NodeJS.ProcessEnv = { SECRET: 'from-variable', SECRET_FILE: file };
     await expect(resolveSecretFromFile(environment)).rejects.toThrow(`SECRET_FILE <${ file }> is empty`);
     expect(environment.SECRET).toBe('from-variable');
+  });
+});
+
+describe('secret validation', ():void => {
+  it.each([undefined, '', 'wikidocs-insecure-secret-to-be-changed', 'a'.repeat(31)])(
+    'rejects a missing, default or short secret',
+    (secret):void => { expect(() => validateSecret(secret)).toThrow(); }
+  );
+
+  it('accepts 32 UTF-8 bytes including multibyte characters', ():void => {
+    expect(() => validateSecret('é'.repeat(16))).not.toThrow();
   });
 });

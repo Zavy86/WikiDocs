@@ -87,17 +87,30 @@ export class AccountsService extends DatasetsService {
     this.logger.debug(`Removed account <${ account }>`);
   }
 
-  public async verify(token:TokenSchema):Promise<void> {
-    if ( token.account !== 'guest' ) {
-      const accounts:AccountSchema[] = await this.retrieveArrayFromDataset(AccountSchema);
-      const account:AccountSchema | undefined = accounts
-        .find((entry:AccountSchema):boolean => ( entry.account === token.account ));
-      if ( ! account ) {
-        this.logger.warn(`Account <${ token.account }> was not found`);
-        throw new UnauthorizedException(`Account <${ token.account }> not found`);
-      }
+  private authorizationsFor(role:string):string[] {
+    switch ( role ) {
+      case 'guest':
+      case 'user': return [ 'read' ];
+      case 'author': return [ 'read', 'write', 'delete' ];
+      case 'local':
+      case 'administrator': return [ 'read', 'write', 'delete', 'sync', 'manage' ];
+      default: throw new UnauthorizedException('Unknown account role');
     }
-    this.logger.debug(`Token for <${ token.account }> verified`);
+  }
+
+  public async resolveSession(token:TokenSchema):Promise<TokenSchema> {
+    const mode = this.environmentService.getMode();
+    if ( token.account === 'guest' ) {
+      if ( mode !== 'public' ) { throw new UnauthorizedException('Guest access is enabled only in public mode'); }
+      return { ...token, firstname: 'John', lastname: 'Doe', role: 'guest', authorizations: this.authorizationsFor('guest') };
+    }
+    const accounts:AccountSchema[] = await this.retrieveArrayFromDataset(AccountSchema);
+    const account = mode === 'local' ? accounts[ 0 ] : accounts.find(entry => entry.account === token.account);
+    if ( ! account || ! token.account || account.account !== token.account ) {
+      throw new UnauthorizedException('Session account unavailable');
+    }
+    const role = mode === 'local' ? 'local' : account.role;
+    return { ...token, firstname: account.firstname, lastname: account.lastname, role, authorizations: this.authorizationsFor(role) };
   }
 
   public async guest():Promise<JwtSchema> {
@@ -114,7 +127,7 @@ export class AccountsService extends DatasetsService {
       firstname: 'John',
       lastname: 'Doe',
       role: 'guest',
-      authorizations: [ 'read' ]
+      authorizations: this.authorizationsFor('guest')
     };
     const secret:string = this.environmentService.getSecret();
     this.logger.debug(`Token generated for <guest> with duration <${ seconds }s>`);
@@ -141,7 +154,7 @@ export class AccountsService extends DatasetsService {
       firstname: account.firstname,
       lastname: account.lastname,
       role: 'local',
-      authorizations: [ 'read', 'write', 'delete', 'sync', 'manage' ]
+      authorizations: this.authorizationsFor('local')
     };
     const secret:string = this.environmentService.getSecret();
     this.logger.debug(`Local token generated for <${ token.account }> with duration <${ seconds }s>`);
@@ -164,18 +177,6 @@ export class AccountsService extends DatasetsService {
       }
       throw new UnauthorizedException('Authentication failed');
     }
-    const authorizations:string[] = [];
-    switch ( account.role ) {
-      case 'user':
-        authorizations.push(...[ 'read' ]);
-        break;
-      case 'author':
-        authorizations.push(...[ 'read', 'write', 'delete' ]);
-        break;
-      case 'administrator':
-        authorizations.push(...[ 'read', 'write', 'delete', 'sync', 'manage' ]);
-        break;
-    }
     const seconds:number = Math.min(( request.duration ?? 900 ), 864000);
     const token:TokenSchema = {
       duration: seconds,
@@ -185,7 +186,7 @@ export class AccountsService extends DatasetsService {
       firstname: account.firstname,
       lastname: account.lastname,
       role: account.role,
-      authorizations
+      authorizations: this.authorizationsFor(account.role)
     };
     const secret:string = this.environmentService.getSecret();
     this.logger.debug(`Token generated for <${ account.account }> with duration <${ seconds }s>`);

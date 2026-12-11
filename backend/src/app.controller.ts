@@ -83,10 +83,8 @@ export class AppController {
   @Head('token')
   @ApiOperation({ summary: 'Check given bearer token validity' })
   @HttpCode(204)
-  public token(
-    @JwtToken() token:TokenSchema,
-  ):Promise<void> {
-    return this.accountsService.verify(token);
+  public token():void {
+    // AppGuard verifies the token and resolves the current session account.
   }
 
   @Public()

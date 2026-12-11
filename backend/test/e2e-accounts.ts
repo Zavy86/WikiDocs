@@ -251,6 +251,15 @@ describe('accounts (private mode)', (): void => {
       .send({ account: reader.account, password: reader.password })
       .expect(401);
     await authenticate(testApp, reader.account, 'new reader password');
+    await testApp.http.post('/api/accounts')
+      .set(bearer(adminToken))
+      .send({ accounts: [{ ...author, role: 'user' }] })
+      .expect(204);
+    await testApp.http.post('/api/document')
+      .query({ path: '/after-demotion' })
+      .set(bearer(authorToken))
+      .send({ raw: '# Forbidden after demotion' })
+      .expect(401);
     await testApp.http
       .delete('/api/accounts')
       .query({ account: 'unknown@example.test' })
@@ -261,6 +270,10 @@ describe('accounts (private mode)', (): void => {
       .query({ account: reader.account })
       .set(bearer(adminToken))
       .expect(204);
+    await testApp.http.get('/api/tree')
+      .query({ path: '/' })
+      .set(bearer(readerToken))
+      .expect(401);
     await testApp.http
       .head('/api/token')
       .set(bearer(readerToken))

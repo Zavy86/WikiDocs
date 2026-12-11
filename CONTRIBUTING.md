@@ -46,6 +46,9 @@ This runs `npm ci` in `backend`, `frontend`, and `desktop`.
 
 ## Serve commands
 
+Set `SECRET` in your shell or supply `SECRET_FILE` for backend development. Keep the same private value
+(at least 32 UTF-8 bytes) between runs. The development Compose stack requires `SECRET` in its environment.
+
 These are shell equivalents of the WebStorm run configurations.
 
 ```bash

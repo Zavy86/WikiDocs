@@ -9,7 +9,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from 'src/app.module';
 import { AppLogger } from 'src/app.logger';
-import { resolveSecretFromFile } from 'src/app.environment';
+import { resolveSecretFromFile, validateSecret } from 'src/app.environment';
 
 const logger:Logger = new Logger('Bootstrap');
 
@@ -21,6 +21,7 @@ function crash(message:string):never {
 async function checkEnvironmentOrCrash():Promise<void> {
   try {
     await resolveSecretFromFile();
+    validateSecret(process.env.SECRET);
   } catch ( error ) {
     crash((error as Error).message);
   }
@@ -28,7 +29,6 @@ async function checkEnvironmentOrCrash():Promise<void> {
   if ( process.env.MODE !== 'local' && process.env.MODE !== 'private' && process.env.MODE !== 'public' ) {
     crash(`Invalid MODE environment variable value <${ process.env.MODE }>, expected 'local', 'private' or 'public'`);
   }
-  if ( ! process.env.SECRET ) { crash(`Missing required SECRET environment variable`); }
   const datasets:string = process.env.DATASETS ?? '';
   if ( ! datasets ) { crash(`Missing required DATASETS environment variable`); }
   try {
