@@ -66,6 +66,36 @@ describe('documents', ():void => {
     });
   });
 
+  it.each([ 'js', 'JavaScript' ])('rejects %s front matter on save and skips it during search', async (language):Promise<void> => {
+    const raw:string = `\uFEFF---${ language }\r\ntitle: Unsupported front matter\r\n---\r\nA searchable phrase.\r\n`;
+    await testApp.http
+      .post('/api/document')
+      .query({ path: '/unsupported' })
+      .set(bearer(adminToken))
+      .send({ raw })
+      .expect(400);
+
+    await testApp.http
+      .post('/api/document')
+      .query({ path: '/supported' })
+      .set(bearer(adminToken))
+      .send({ raw: '---yaml\ntitle: Supported front matter\n---\nA searchable phrase.' })
+      .expect(204);
+
+    const directory:string = join(testApp.datasetsPath, 'documents', 'unsupported');
+    await mkdir(directory);
+    await writeFile(join(directory, 'content.md'), raw, 'utf-8');
+    await testApp.http
+      .get('/api/search')
+      .query({ query: 'searchable' })
+      .set(bearer(adminToken))
+      .expect(200)
+      .expect(({ body }):void => {
+        expect(body.results).toHaveLength(1);
+        expect(body.results[0].metadata.title).toBe('Supported front matter');
+      });
+  });
+
   it('represents a directory with child documents and no content as a hierarchy page', async ():Promise<void> => {
     const documentsPath:string = join(testApp.datasetsPath, 'documents');
     await mkdir(join(documentsPath, 'guides', 'hierarchy', 'child'), { recursive: true });
