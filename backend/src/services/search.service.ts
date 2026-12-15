@@ -1,11 +1,10 @@
-import matter from 'gray-matter';
 import { readdir, readFile } from "node:fs/promises";
 import { Dirent } from "node:fs";
 import { join } from "node:path";
 import { BadRequestException, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { MetadataSchema } from "src/schemas/metadata.schema";
 import { SearchResultSchema, SearchSchema } from "src/schemas/search.schema";
-import { DocumentService } from "src/services/document.service";
+import { DocumentService, parseDocumentFrontMatter } from "src/services/document.service";
 import { EnvironmentService } from "src/services/environment.service";
 
 @Injectable()
@@ -102,7 +101,15 @@ export class SearchService {
       this.logger.fatal(`Unable to read document <${ file }>: ${ error instanceof Error ? error.message : String(error) }`);
       throw new InternalServerErrorException('Unable to search documents');
     }
-    const highlights:string[] = this.extractHighlights(matter(raw).content.replace(/\r\n?/g, '\n'), query);
+    let content:string;
+    try {
+      content = parseDocumentFrontMatter(raw).content;
+    } catch ( error ) {
+      if ( ! (error instanceof BadRequestException) ) { throw error; }
+      this.logger.warn(`Skipping document <${ path }> with unsupported front matter`);
+      return null;
+    }
+    const highlights:string[] = this.extractHighlights(content, query);
     if ( highlights.length === 0 ) { return null; }
     const metadata:MetadataSchema = await this.documentService.buildDocumentMetadata(path);
     return { metadata, highlights };

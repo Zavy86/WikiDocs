@@ -74,7 +74,11 @@ export class EnvironmentService {
   }
 
   public sanitizeAttachmentFilename(file:string):string {
-    return basename(this.sanitizeDocumentPath(file));
+    const filename:string = basename(this.sanitizeDocumentPath(file));
+    if ( filename.replace(/\.+$/, '') === EnvironmentService.CONTENT_FILE ) {
+      throw new BadRequestException('The document content file is reserved');
+    }
+    return filename;
   }
 
 }

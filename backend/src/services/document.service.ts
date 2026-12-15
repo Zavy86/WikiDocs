@@ -27,6 +27,21 @@ interface FrontMatterInterface {
   tags: string[];
 }
 
+function rejectFrontMatterLanguage():never {
+  throw new BadRequestException('Document front matter must use YAML');
+}
+
+export function parseDocumentFrontMatter(raw:string):matter.GrayMatterFile<string> {
+  const markdown:string = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  if ( markdown.startsWith('---') && ! markdown.startsWith('----') ) {
+    const language:string = matter.language(markdown).name.toLowerCase();
+    if ( language && language !== 'yaml' && language !== 'yml' ) { rejectFrontMatterLanguage(); }
+  }
+  return matter(markdown, {
+    engines: { js: rejectFrontMatterLanguage, javascript: rejectFrontMatterLanguage }
+  });
+}
+
 export type AttachmentStream = {
   stream:ReadStream;
   fileType:string;
@@ -174,11 +189,11 @@ export class DocumentService {
     const frontMatterLines:string[] = [];
     try {
       for await ( const line of splitLinesByNRl ) {
-        if ( frontMatterLines.length === 0 && line.trim() !== '---' ) { return null; }
+        if ( frontMatterLines.length === 0 && ! /^---(?:\s*(?:yaml|yml))?$/i.test(line.trim()) ) { return null; }
         frontMatterLines.push(line);
         if ( frontMatterLines.length > 1 && line.trim() === '---' ) {
           const plain:string = frontMatterLines.join('\n');
-          const { data } = matter(plain);
+          const { data } = parseDocumentFrontMatter(plain);
           return data as FrontMatterInterface;
         }
       }
@@ -309,6 +324,7 @@ export class DocumentService {
     const sanitizedPath:string = this.environmentService.sanitizeDocumentPath(path);
     const directoryPath:string = this.environmentService.getDocumentDirectoryPath(sanitizedPath);
     const documentPath:string = this.environmentService.getDocumentContentPath(sanitizedPath);
+    const { data, content: body } = parseDocumentFrontMatter(content.raw);
     try {
       await mkdir(directoryPath, { recursive: true });
       await access(directoryPath, constants.W_OK);
@@ -323,7 +339,6 @@ export class DocumentService {
         await copyFile(documentPath, versionPath);
         this.logger.debug(`Document <${ documentPath }> versioned to <${ versionPath }>`);
       }
-      const { data, content: body } = matter(content.raw.replace(/\r\n?/g, '\n'));
       if ( ! data.title || typeof data.title !== 'string' || ! data.title.trim() ) {
         const heading:RegExpMatchArray | null = body.match(/^#\s+(.+)$/m);
         if ( heading?.[ 1 ] ) {

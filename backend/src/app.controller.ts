@@ -1,4 +1,4 @@
-import { Body, Controller, DefaultValuePipe, Delete, Get, Head, HttpCode, ParseBoolPipe, Patch, Post, Put, Query, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, DefaultValuePipe, Delete, Get, Head, Header, Headers, HttpCode, ParseBoolPipe, Patch, Post, Put, Query, Res, StreamableFile, UnauthorizedException, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOkResponse, ApiOperation, ApiProduces, ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Response } from 'express';
@@ -101,9 +101,19 @@ export class AppController {
 
   @Public()
   @Get('local')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Try to get a local session token' })
   @HttpCode(200)
-  public local():Promise<JwtSchema> {
+  public local(
+    @Headers('host') host:string | undefined,
+    @Headers('origin') origin:string | undefined,
+    @Headers('sec-fetch-site') fetchSite:string | undefined,
+  ):Promise<JwtSchema> {
+    if ( ! host || ! /^(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?$/i.test(host)
+      || ( origin !== undefined && origin !== `http://${ host.toLowerCase() }` )
+      || ( fetchSite !== undefined && fetchSite !== 'same-origin' ) ) {
+      throw new UnauthorizedException('Local access requires a loopback host and a same-origin browser request');
+    }
     return this.accountsService.local();
   }
 
