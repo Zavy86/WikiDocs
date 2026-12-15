@@ -87,6 +87,10 @@ Runtime modes affect authentication:
 | `public`  | `GET /api/guest`  | Enabled                | Required.               |
 | `private` | None              | Enabled                | Required.               |
 
+Local mode listens on IPv4 loopback (`127.0.0.1`) with CORS disabled. `GET /api/local` accepts `127.0.0.1` and
+`localhost` as HTTP hosts and checks browser origin and fetch metadata when present. Local processes on the same
+machine can obtain a privileged token.
+
 ## Dataset
 
 The dataset is a single directory selected through `DATASETS` environment variable.
@@ -125,7 +129,7 @@ routes with an authorization additionally require at least one authorization dec
 | `POST`   | `/api/initialize`   | Public     | Initialize an empty dataset.                              |
 | `HEAD`   | `/api/token`        | JWT        | Verify the bearer token and referenced account existence. |
 | `GET`    | `/api/guest`        | Public     | Issue a guest token in public mode.                       |
-| `GET`    | `/api/local`        | Public     | Issue a local administrator token in local mode.          |
+| `GET`    | `/api/local`        | Loopback   | Issue a local token for same-origin browsers and local processes. |
 | `POST`   | `/api/authenticate` | Public     | Authenticate an account and issue a token.                |
 | `PATCH`  | `/api/profile`      | JWT        | Update the current account profile.                       |
 | `GET`    | `/api/settings`     | Public     | Retrieve settings.                                        |
@@ -369,12 +373,13 @@ neither content nor children remains a missing page.
 └─────────────────────────────────────────┘
 ```
 
-Document paths are trimmed, slash-normalized, and restricted to Unicode letters, marks and numbers, `_`, `.`, `-`, and `/`;
-any other character is replaced by `-`. ASCII letters are lowercased while non-ASCII letters keep their case, matching
-the directory names created by version 1 (for example `/Guides/Été 2026` is stored as `guides/Été-2026`).
+Document paths are trimmed, slash-normalized, and restricted to Unicode letters, marks and numbers, `_`, `.`, `-`, and
+`/`; any other character is replaced by `-`. ASCII letters are lowercased while non-ASCII letters keep their case,
+matching the directory names created by version 1 (for example `/Guides/Été 2026` is stored as `guides/Été-2026`).
 Traversal segments and `_versions` in API paths are rejected.
 
-`content.md` contains frontmatter and Markdown:
+`content.md` contains YAML frontmatter and Markdown. Document saves reject other frontmatter languages, and search skips
+stored documents that use them. The file name `content.md` is reserved for document content.
 
 ```markdown
 ---
@@ -671,7 +676,7 @@ graph TB
     end
 ```
 
-The child process receives `MODE=local`, `PORT=3210`, `DATASETS`, `SECRET`, `FRONTEND`, and `ELECTRON_RUN_AS_NODE=1`. 
+The child process receives `MODE=local`, `PORT=3210`, `DATASETS`, `SECRET`, `FRONTEND`, and `ELECTRON_RUN_AS_NODE=1`.
 Readiness accepts health status `204` or `501`, because an uninitialized backend must still allow the initialization UI
 to load.
 
