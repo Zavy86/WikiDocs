@@ -111,6 +111,19 @@ describe('attachments', ():void => {
       .expect(404);
   });
 
+  it('protects document content from attachment uploads and removals', async ():Promise<void> => {
+    const path:string = '/reserved-attachment';
+    await testApp.http.post('/api/document').query({ path }).set(bearer(adminToken))
+      .send({ raw: '# Original document' }).expect(204);
+    await testApp.http.post('/api/attachment').query({ path, file: 'CONTENT.MD' }).set(bearer(adminToken))
+      .attach('file', Buffer.from('Replacement'), 'CONTENT.MD').expect(400);
+    await testApp.http.delete('/api/attachment').query({ path, file: 'content.md.' }).set(bearer(adminToken))
+      .expect(400);
+    await testApp.http.get('/api/document').query({ path }).set(bearer(adminToken))
+      .expect(200)
+      .expect(({ body }):void => expect(body.content.raw).toContain('# Original document'));
+  });
+
 });
 
 describe('attachment response headers', ():void => {

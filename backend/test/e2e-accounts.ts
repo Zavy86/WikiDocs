@@ -19,7 +19,8 @@ describe('accounts (local mode)', ():void => {
   it('issues an administrator local token', async ():Promise<void> => {
     const response = await testApp.http
       .get('/api/local')
-      .expect(200);
+      .expect(200)
+      .expect('Cache-Control', 'no-store');
     const token:string = response.body.jwt as string;
     await testApp.http
       .head('/api/token')
@@ -31,6 +32,31 @@ describe('accounts (local mode)', ():void => {
       .set(bearer(token))
       .send({ raw: '# Written locally' })
       .expect(204);
+  });
+
+  it('accepts a same-origin browser request for a local session', async ():Promise<void> => {
+    await testApp.http
+      .get('/api/local')
+      .set('Host', '127.0.0.1:3210')
+      .set('Origin', 'http://127.0.0.1:3210')
+      .set('Sec-Fetch-Site', 'same-origin')
+      .expect(200);
+  });
+
+  it('rejects a host outside loopback and requests from other browser origins', async ():Promise<void> => {
+    await testApp.http
+      .get('/api/local')
+      .set('Host', 'wiki.example.invalid:3210')
+      .expect(401);
+    await testApp.http
+      .get('/api/local')
+      .set('Host', '127.0.0.1:3210')
+      .set('Origin', 'http://127.0.0.1:4200')
+      .expect(401);
+    await testApp.http
+      .get('/api/local')
+      .set('Sec-Fetch-Site', 'cross-site')
+      .expect(401);
   });
 
   it('disables guest access, account authentication, and account management', async ():Promise<void> => {

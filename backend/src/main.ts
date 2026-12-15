@@ -78,7 +78,8 @@ async function bootstrap():Promise<void> {
       response.sendFile(join(frontend, 'index.html'));
     });
   }
-  app.enableCors();
+  const isLocalMode:boolean = process.env.MODE === 'local';
+  if ( ! isLocalMode ) { app.enableCors(); }
   SwaggerModule.setup('/api', app,
     SwaggerModule.createDocument(app,
       new DocumentBuilder()
@@ -94,7 +95,12 @@ async function bootstrap():Promise<void> {
       swaggerOptions: { persistAuthorization: true }
     }
   );
-  await app.listen(process.env.PORT ?? 3000);
+  const port:string | number = process.env.PORT ?? 3000;
+  if ( isLocalMode ) {
+    await app.listen(port, '127.0.0.1');
+  } else {
+    await app.listen(port);
+  }
   logger.log(`Wiki|Docs is listening on ${ await app.getUrl() }`);
 }
 
