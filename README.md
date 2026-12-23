@@ -20,6 +20,8 @@ Run it entirely on your computer with the **standalone desktop app**, or host it
 
 Project homepage: [https://www.wikidocs.app](https://www.wikidocs.app)
 
+Hosting sponsored by [Simafri](https://www.simafri.com/en/managed-vps/) (managed VPS)
+
 [![Wiki|Docs presentation and contributors recruitment on YouTube](screenshots/wikidocs-youtube.jpg)](https://youtu.be/x2nVq9RbG54 "Watch Wiki|Docs presentation and contributors recruitment on YouTube")
 
 _Please consider supporting this project by making a donation via [PayPal](https://www.paypal.me/zavy86)_.
